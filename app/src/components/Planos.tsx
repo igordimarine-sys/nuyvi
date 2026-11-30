@@ -1,61 +1,100 @@
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
 import { useCarrossel } from '../hooks/useCarrossel';
-import { DESCONTO_ANUAL, PLANOS, RECURSOS, brl, type Plano } from '../data/planos';
-import { Linhas, Pontos, Setas } from './ui';
+import { PLANOS, RECURSOS, type Plano } from '../data/planos';
+import { Linhas, Pontos, Rotulo, Setas } from './ui';
 
-function CartaoPlano({ p, i, anual }: { p: Plano; i: number; anual: boolean }) {
+const Check = () => <svg className="size-[1.05rem]" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 8.5 6.5 12 13 4.5" /></svg>;
+
+/* Celular e tablet: cartão escuro dentro do bloco claro (carrossel) */
+function CartaoPlano({ p, i }: { p: Plano; i: number }) {
   const itens = RECURSOS.filter(r => r[i + 1] !== false).map(r => r[i + 1] === true ? r[0] : `${r[0]}: ${r[i + 1]}`);
-  const mes = anual ? Math.round(p.mensal * (1 - DESCONTO_ANUAL) * 100) / 100 : p.mensal;
   return (
-    <li className={`plano flex snap-start flex-col overflow-hidden rounded-cartao border bg-[linear-gradient(180deg,#1b1216,#111517_55%)] ${p.destaque ? 'border-[rgba(255,122,46,.7)] [box-shadow:0_0_0_1px_rgba(255,122,46,.35),0_30px_60px_-30px_rgba(255,122,46,.45)]' : 'border-[rgba(255,255,255,.09)]'}`}
+    <li className={`plano flex snap-start flex-col overflow-hidden rounded-cartao border bg-[linear-gradient(180deg,#1b1216,#111517_55%)] text-branco ${p.destaque ? 'border-[rgba(255,122,46,.7)]' : 'border-transparent'}`}
       role="group" aria-roledescription="slide" aria-label={`${i + 1} de ${PLANOS.length}: ${p.nome}`}>
-      <div className="capa relative aspect-video overflow-hidden lg:aspect-[3/1]">
+      <div className="capa relative aspect-video overflow-hidden">
         {p.destaque && <span className="absolute top-[.9rem] left-[.9rem] z-1 rounded-pilula bg-laranja px-[.7rem] py-[.3rem] text-[.72rem] font-extrabold tracking-[.1em] text-preto uppercase">{p.destaque}</span>}
-        <img className="size-full object-cover lg:object-[50%_28%]" src={p.capa} alt="" loading="lazy" width="930" height="530" />
+        <img className="size-full object-cover" src={p.capa} alt="" loading="lazy" width="930" height="530" />
       </div>
-      <div className="relative -mt-5 flex flex-1 flex-col gap-[.4rem] px-[1.4rem] pb-6 lg:-mt-4 lg:gap-1 lg:px-[1.1rem] lg:pb-[1.1rem]">
-        <h3 className="text-plano lg:text-plano-mesa">{p.nome}</h3>
-        <p className="text-[.95rem] text-nevoa lg:text-[.84rem] lg:leading-[1.4]">{p.texto}</p>
-        <p className="mt-3 font-display text-valor leading-none font-black tabular-nums font-stretch-[125%] lg:mt-[.35rem] lg:text-valor-mesa">
-          {brl(mes)}<small className="ml-[.3rem] font-[Manrope,sans-serif] text-[.9rem] font-semibold text-nevoa lg:mt-[.3rem] lg:ml-0 lg:block lg:text-[.78rem]">{p.mensal === 0 ? 'para sempre' : 'por mês'}</small>
-        </p>
-        <p className="min-h-[1.4rem] text-[.82rem] text-nevoa lg:min-h-[1.2rem] lg:text-[.76rem]">{anual && p.mensal ? <><s>{brl(p.mensal)}</s> · {brl(mes * 12)} cobrados por ano</> : null}</p>
-        <ul className="m-0 mt-3 grid list-none gap-2 p-0 text-[.92rem] text-nevoa-clara lg:mt-[.35rem] lg:gap-[.28rem] lg:text-[.8rem] lg:leading-[1.35]">
+      <div className="relative -mt-5 flex flex-1 flex-col gap-[.4rem] px-[1.4rem] pb-6">
+        <h3 className="text-plano">{p.nome}</h3>
+        <p className="text-[.95rem] text-nevoa">{p.texto}</p>
+        <p className="mt-3 font-display text-[1.35rem] leading-tight font-black font-stretch-[125%]">Valores no lançamento</p>
+        <ul className="m-0 mt-3 grid list-none gap-2 p-0 text-[.92rem] text-nevoa-clara">
           {itens.map(t => <li key={t} className="flex items-baseline gap-[.6rem]">{t}</li>)}
         </ul>
-        <div className="mt-6 flex lg:mt-[.9rem]"><a className={`bt ${p.destaque ? 'bt-claro' : 'bt-linha'} mt-auto self-start lg:min-h-11 lg:py-[.6rem]`} href="#baixar">{p.cta}</a></div>
+        <div className="mt-6 flex"><a className={`bt ${p.destaque ? 'bt-claro' : 'bt-linha'} mt-auto self-start`} href="#contato" data-form="lancamento">Quero praticar</a></div>
       </div>
     </li>
   );
 }
 
-/* 5. Planos em carrossel, com a troca Mensal / Anual */
+/* Computador: tabela comparativa, com o plano em destaque numa coluna escura */
+function TabelaPlanos() {
+  const cls = (p: Plano) => p.destaque ? 'col-destaque' : '';
+  return (
+    <table className="planos-tabela">
+      <caption className="sr-only">Comparação dos planos da NUY Health</caption>
+      <thead>
+        <tr>
+          <td />
+          {PLANOS.map((p, i) => (
+            <th key={p.id} scope="col" className={cls(p)} abbr={p.nome}>
+              <span className="planos-n" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              {p.destaque && <span className="planos-selo">{p.destaque}</span>}
+              <span className="planos-nome">{p.nome}</span>
+              <span className="planos-texto">{p.texto}</span>
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {RECURSOS.map(([nome, ...vals]) => (
+          <tr key={nome}>
+            <th scope="row">{nome}</th>
+            {vals.map((v, k) => (
+              <td key={k} className={cls(PLANOS[k])}>
+                {v === true ? <><Check /><span className="sr-only">Incluído</span></>
+                  : v === false ? <><span aria-hidden="true" className="planos-nao">—</span><span className="sr-only">Não incluído</span></>
+                  : <span className="planos-detalhe">{v}</span>}
+              </td>
+            ))}
+          </tr>
+        ))}
+        <tr className="planos-rodape">
+          <th scope="row">Valores no lançamento</th>
+          {PLANOS.map(p => (
+            <td key={p.id} className={cls(p)}>
+              <a className={`bt ${p.destaque ? 'bt-claro' : 'bt-escuro'} min-h-11 px-5 text-[.88rem]`} href="#contato" data-form="lancamento">Quero praticar<span className="sr-only"> no plano {p.nome}</span></a>
+            </td>
+          ))}
+        </tr>
+      </tbody>
+    </table>
+  );
+}
+
+/* 02. Planos: bloco claro que quebra a sequência de fundos escuros */
 export default function Planos() {
   const ref = useRef<HTMLElement>(null);
-  const [anual, setAnual] = useState(false);
   useCarrossel(ref);
   return (
-    <section ref={ref} className="secao lg:py-[clamp(2.5rem,6vh,4.5rem)]" id="premium" aria-labelledby="planos-titulo" data-cor="#1a0c12">
+    <section ref={ref} className="secao bloco-claro" id="premium" aria-labelledby="planos-titulo" data-cor="#07090A" data-indice="03" data-nome="Planos">
       <div className="flex flex-wrap items-end justify-between gap-6">
         <div>
-          <span className="rotulo lg:mb-[.6rem]">Planos</span>
-          <h2 id="planos-titulo" className="text-t-medio lg:text-t-medio-premium" data-titulo><Linhas linhas={[['Escolha', ''], ['seu ritmo', 'vazado']]} /></h2>
+          <Rotulo n="03">Planos</Rotulo>
+          <h2 id="planos-titulo" className="text-t-medio" data-titulo><Linhas linhas={[['Escolha', ''], ['seu ritmo', 'apoio']]} /></h2>
         </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="periodo inline-flex rounded-pilula border border-[rgba(255,255,255,.1)] bg-[rgba(255,255,255,.06)] p-1" role="group" aria-label="Forma de pagamento">
-            <button type="button" aria-pressed={!anual} data-periodo="mensal" onClick={() => setAnual(false)}>Mensal</button>
-            <button type="button" aria-pressed={anual} data-periodo="anual" onClick={() => setAnual(true)}>Anual <span className="economia">-20%</span></button>
-          </div>
-          <Setas alvo="planos-trilho" anterior="Plano anterior" proximo="Próximo plano" />
-        </div>
+        <p className="max-w-[22rem] text-[.95rem] text-[#4a524e] max-lg:hidden">Quatro níveis, da comunidade gratuita ao acompanhamento completo com IA e especialistas.</p>
+        <div className="lg:hidden"><Setas alvo="planos-trilho" anterior="Plano anterior" proximo="Próximo plano" /></div>
       </div>
-      <div className="planos-car lg:mt-6" role="region" aria-roledescription="carrossel" aria-label="Planos da NUY">
+      <div className="planos-car lg:hidden" role="region" aria-roledescription="carrossel" aria-label="Planos da NUY Health">
         <ul className="planos-trilho" id="planos-trilho" data-car-trilho>
-          {PLANOS.map((p, i) => <CartaoPlano key={p.id} p={p} i={i} anual={anual} />)}
+          {PLANOS.map((p, i) => <CartaoPlano key={p.id} p={p} i={i} />)}
         </ul>
       </div>
-      <Pontos total={PLANOS.length} />
-      <p className="mt-4 text-center text-[.82rem] text-nevoa lg:mt-[.4rem]">Preços provisórios, em reais. Cancele quando quiser.</p>
+      <div className="lg:hidden"><Pontos total={PLANOS.length} /></div>
+      <div className="mt-12 max-lg:hidden" data-revela-tabela><TabelaPlanos /></div>
+      <p className="mt-6 text-[.82rem] text-[#4a524e] lg:text-center">Planos, valores e benefícios em validação; os detalhes serão divulgados no lançamento. As funções também estão em validação, e algumas chegam nas próximas etapas.</p>
     </section>
   );
 }

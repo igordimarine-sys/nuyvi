@@ -1,6 +1,6 @@
 import { useLayoutEffect, useRef, type CSSProperties, type ReactNode, type VideoHTMLAttributes } from 'react';
 import { registrarFundo, type Video } from '../lib/midia';
-import { LINKS_APP, LOGIN_URL } from '../lib/ambiente';
+import { LINKS_APP } from '../lib/ambiente';
 
 /* Setas do carrossel. aria-controls aponta para a lista que rola. */
 export function Setas({ alvo, anterior, proximo }: { alvo: string; anterior: string; proximo: string }) {
@@ -17,9 +17,19 @@ export function Pontos({ total }: { total: number }) {
   return <div className="pontos" data-car-pontos aria-hidden="true">{Array.from({ length: total }, (_, k) => <span key={k} />)}</div>;
 }
 
-/* Título em linhas: cada linha sobe por trás de uma máscara. estilo: '' | 'vazado' | 'sol' */
-export function Linhas({ linhas }: { linhas: Array<[string, '' | 'vazado' | 'sol']> }) {
+/* Título em linhas: cada linha sobe por trás de uma máscara. estilo: '' | 'vazado' | 'sol' | 'apoio' */
+export function Linhas({ linhas }: { linhas: Array<[string, '' | 'vazado' | 'sol' | 'apoio']> }) {
   return <>{linhas.map(([texto, estilo], k) => <span key={k} className="t-linha"><span className={estilo || undefined}>{texto}</span></span>)}</>;
+}
+
+/* Rótulo de seção com número ("03 — Parceiros"): a camada de informação pequena que equilibra os títulos grandes */
+export function Rotulo({ n, children, className = '' }: { n: string; children: ReactNode; className?: string }) {
+  return <span className={`rotulo ${className}`}><span className="rotulo-n">{n}</span><span className="rotulo-linha" aria-hidden="true" />{children}</span>;
+}
+
+/* Texto dividido em palavras (a História acende palavra por palavra com a rolagem). Leitores de tela leem o texto normal. */
+export function Palavras({ texto }: { texto: string }) {
+  return <><span className="sr-only">{texto}</span><span aria-hidden="true">{texto.split(' ').map((p, k) => <span key={k} className="palavra">{p}{' '}</span>)}</span></>;
 }
 
 /* Vídeo de fundo: só toca quando está na tela (muted, playsinline, loop; baixa com uma tela de antecedência) */
@@ -30,10 +40,9 @@ export function VideoFundo({ deriva, style, ...props }: VideoHTMLAttributes<HTML
   return <video ref={ref} muted loop playsInline preload="none" disablePictureInPicture data-fundo-video data-deriva={deriva} style={estilo} {...props} />;
 }
 
-/* Link de login: enquanto não houver endereço, fica como "Em breve" */
-export function LinkLogin({ className, children, ...props }: { className: string; children: ReactNode; 'aria-label'?: string }) {
-  const embreve = LOGIN_URL === '#';
-  return <a className={className} href={LOGIN_URL} data-login title={embreve ? 'Em breve' : undefined} onClick={embreve ? e => e.preventDefault() : undefined} {...props}>{children}</a>;
+/* Pré-lançamento: abre o formulário (public/js/nuy-contato.js). tipo "lancamento" ou "parceiro" */
+export function LinkLogin({ className, children, tipo = 'lancamento', ...props }: { className: string; children: ReactNode; tipo?: 'lancamento' | 'parceiro'; 'aria-label'?: string }) {
+  return <a className={className} href="#contato" data-form={tipo} {...props}>{children}</a>;
 }
 
 /* Link de loja de aplicativo: abre em nova aba quando houver endereço; senão fica desativado ("Em breve") */

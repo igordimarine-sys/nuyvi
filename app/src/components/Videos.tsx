@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { useCarrossel } from '../hooks/useCarrossel';
-import { Pontos, Setas, VideoFundo } from './ui';
+import { Rotulo } from './ui';
 
 const PALAVRAS = ['amigos', 'eventos', 'acessórios', 'dicas', 'saúde', 'diversão'];
 
@@ -60,42 +59,12 @@ function TrocaPalavras() {
   );
 }
 
-const VIDEOS = [
-  { forma: 'deitado', src: '/video/pordentro.mp4', poster: '/img/pordentro-poster.webp', w: 1280, h: 720, tipo: 'Por dentro do app', titulo: 'Veja por dentro' },
-  { forma: 'vertical', src: '/video/avatar360.mp4', poster: '/img/avatar360-poster.webp', w: 540, h: 960, tipo: 'Performance', titulo: 'Avatar 3D' },
-  { forma: 'vertical', src: '/video/videochamada.mp4', poster: '/img/vi/videochamada.webp', w: 480, h: 854, tipo: 'Premium', titulo: 'Especialistas por vídeo' },
-];
-
-/* 4. Vídeos: título "Aqui você encontra" e carrossel "Veja por dentro" */
+/* 01. Fique por dentro: só o título "Aqui você encontra [amigos/eventos/...]", centrado na tela */
 export default function Videos() {
-  const ref = useRef<HTMLElement>(null);
-  useCarrossel(ref);
   return (
-    <section ref={ref} className="secao" id="videos" aria-labelledby="videos-titulo" data-cor="#0d0a0c">
-      <span className="rotulo">Vídeos</span>
+    <section className="secao fique" id="videos" aria-labelledby="videos-titulo" data-cor="#0d0a0c" data-indice="01" data-nome="Fique por dentro">
+      <Rotulo n="01">Fique por dentro</Rotulo>
       <TrocaPalavras />
-      <div className="mt-10 flex items-center justify-between gap-4">
-        <p className="m-0 text-[.8rem] font-bold tracking-[.16em] text-nevoa uppercase">Veja por dentro</p>
-        <Setas alvo="videos-trilho" anterior="Vídeo anterior" proximo="Próximo vídeo" />
-      </div>
-      <div className="car car-videos" role="region" aria-roledescription="carrossel" aria-label="Vídeos do app">
-        <ul className="car-trilho videos-trilho" id="videos-trilho" data-car-trilho>
-          {VIDEOS.map((v, k) => (
-            <li key={v.src} role="group" aria-roledescription="slide" aria-label={`${k + 1} de ${VIDEOS.length}`}>
-              <div className={`video-card ${v.forma}`} data-revela-card>
-                <VideoFundo src={v.src} poster={v.poster} aria-hidden="true" width={v.w} height={v.h} />
-                <span className="absolute inset-x-5 bottom-5 z-1 flex items-end justify-between gap-4">
-                  <span>
-                    <span className="mb-[.35rem] block text-[.72rem] font-bold tracking-[.16em] text-laranja uppercase">{v.tipo}</span>
-                    <span className="block font-display text-card-video leading-[.95] font-black uppercase font-stretch-[125%]">{v.titulo}</span>
-                  </span>
-                </span>
-              </div>
-            </li>
-          ))}
-        </ul>
-      </div>
-      <Pontos total={VIDEOS.length} />
     </section>
   );
 }

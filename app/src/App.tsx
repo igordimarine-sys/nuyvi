@@ -6,7 +6,9 @@ import Topo from './components/Topo';
 import Abertura from './components/Abertura';
 import Videos from './components/Videos';
 import Planos from './components/Planos';
-import { Baixar, Bonus, Explore, Historia, Loja, Novidades } from './components/Secoes';
+import Modalidades from './components/Modalidades';
+import Duvidas from './components/Duvidas';
+import { Baixar, Bonus, Explore, Historia, Loja } from './components/Secoes';
 import Rodape, { VoltarTopo } from './components/Rodape';
 
 /* Fundo animado de fibras (GhostFibers), fixo atrás de todo o conteúdo */
@@ -37,14 +39,23 @@ export default function App() {
       <main id="conteudo">
         <Cena primeira><Abertura /></Cena>
         <Cena><Videos /></Cena>
+        <Cena><Modalidades /></Cena>
         <Cena><Planos /></Cena>
         <Cena><Bonus /></Cena>
         <Cena><Historia /></Cena>
         <Cena><Explore /></Cena>
         <Cena><Loja /></Cena>
+        <Cena><Duvidas /></Cena>
         <Cena><Baixar /></Cena>
-        <Cena><Novidades /></Cena>
+        {/* <Cena><Novidades /></Cena>  escondida até haver notícias reais */}
       </main>
+      {/* Índice da seção atual (decorativo: a navegação real está no cabeçalho). Preenchido pelo movimento.ts */}
+      <div className="indice" aria-hidden="true" data-indice-fixo>
+        <span className="indice-num"><span className="indice-n" data-indice-n>01</span></span>
+        <span>/ 09</span>
+        <span className="indice-barra"><i data-indice-barra /></span>
+        <span data-indice-nome>Fique por dentro</span>
+      </div>
       <VoltarTopo />
       <Rodape />
     </>

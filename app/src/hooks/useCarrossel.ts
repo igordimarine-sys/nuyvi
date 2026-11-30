@@ -32,7 +32,15 @@ export function useCarrossel(ref: RefObject<HTMLElement | null>) {
     tr.addEventListener('scrollend', estado);
     addEventListener('resize', estado);
     estado();
+    // As imagens dos cartões que ficam fora da tela para o lado só carregariam ao deslizar (loading="lazy"
+    // olha os dois eixos) e apareciam em branco. Quando a seção se aproxima na rolagem, carregam todas.
+    const imgs = [...tr.querySelectorAll<HTMLImageElement>('img[loading="lazy"]')];
+    const perto = 'IntersectionObserver' in window && imgs.length ? new IntersectionObserver(es => {
+      if (es.some(e => e.isIntersecting)) { imgs.forEach(i => { i.loading = 'eager'; }); perto?.disconnect(); }
+    }, { rootMargin: '100% 0px' }) : null;
+    perto?.observe(secao);
     return () => {
+      perto?.disconnect();
       ant?.removeEventListener('click', voltar); prox?.removeEventListener('click', avancar);
       tr.removeEventListener('scroll', estado); tr.removeEventListener('scrollend', estado);
       removeEventListener('resize', estado); timers.forEach(clearTimeout);

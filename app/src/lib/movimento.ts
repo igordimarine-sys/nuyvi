@@ -2,7 +2,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import Lenis from 'lenis';
 import { MOV, celular, leve } from './ambiente';
-import { tocar, type Video } from './midia';
+import { registrarAbertura, tocar, type Video } from './midia';
 import { atualizarFibras, definirGatilhosFibras } from './fibras';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -25,13 +25,13 @@ export function iniciarMovimento(): () => void {
   const ouvir = <K extends keyof WindowEventMap>(alvo: Window, tipo: K, fn: (e: WindowEventMap[K]) => void) => { alvo.addEventListener(tipo, fn); limpezas.push(() => alvo.removeEventListener(tipo, fn)); };
 
   // as fibras só rodam nas seções sem vídeo de tela cheia
-  definirGatilhosFibras([...document.querySelectorAll('main .secao, footer')].filter(s => !(celular && s.id === 'videos')).map(s => ScrollTrigger.create({ trigger: s, start: 'top bottom', end: 'bottom top',
+  definirGatilhosFibras([...document.querySelectorAll('main .secao, footer')].filter(s => !(celular && s.id === 'videos') && !s.matches('.bloco-claro, .duvidas') && !s.querySelector('video[data-fundo-video]')) /* nuyvii: sem fibras (WebGL) por cima de vídeo de fundo */.map(s => ScrollTrigger.create({ trigger: s, start: 'top bottom', end: 'bottom top',
     onToggle: atualizarFibras, onRefresh: atualizarFibras })));
   atualizarFibras();
   limpezas.push(() => definirGatilhosFibras([]));
 
   // Cabeçalho: some ao rolar para baixo, volta ao rolar para cima, perto do topo e na última seção
-  const topo = document.querySelector('.topo'), ultima = document.querySelector('#novidades');
+  const topo = document.querySelector('.topo'), ultima = document.querySelector('#baixar'); // "Últimas notícias" escondida até haver notícias reais
   if (topo) {
     const voltar = document.querySelector('[data-voltar-topo]');
     const marcaUltima = ultima && ScrollTrigger.create({ trigger: ultima, start: 'top 75%',
@@ -44,6 +44,32 @@ export function iniciarMovimento(): () => void {
     } });
   }
   gsap.defaults({ ease: MOV.entra, duration: MOV.base });
+
+  // Índice fixo "03 / 07 · Parceiros": troca o número com um giro curto e enche a barrinha com o progresso da seção
+  const indice = document.querySelector<HTMLElement>('[data-indice-fixo]');
+  if (indice) {
+    const num = indice.querySelector<HTMLElement>('[data-indice-n]')!, nome = indice.querySelector<HTMLElement>('[data-indice-nome]')!, barra = indice.querySelector<HTMLElement>('[data-indice-barra]')!;
+    const ativos = new Set<HTMLElement>();
+    const mostrar = () => {
+      const s = [...ativos].pop();
+      indice.classList.toggle('visivel', !!s);
+      if (!s || num.textContent === s.dataset.indice) return;
+      num.classList.add('trocando'); void num.offsetWidth;   // sai na hora e entra de baixo
+      num.textContent = s.dataset.indice!; nome.textContent = s.dataset.nome!;
+      num.classList.remove('trocando');
+    };
+    document.querySelectorAll<HTMLElement>('main [data-indice]').forEach(s => ScrollTrigger.create({
+      trigger: s, start: 'top 50%', end: 'bottom 50%',
+      onToggle: st => { if (st.isActive) { ativos.delete(s); ativos.add(s); } else ativos.delete(s); mostrar(); },
+      onUpdate: st => { barra.style.transform = `scaleX(${st.progress.toFixed(3)})`; },
+    }));
+  }
+
+  // Sobre o bloco claro, o cabeçalho e o índice trocam para a versão legível no claro
+  document.querySelectorAll('.bloco-claro').forEach(bc => {
+    ScrollTrigger.create({ trigger: bc, start: 'top 64px', end: 'bottom 64px', toggleClass: { targets: '.topo', className: 'sobre-claro' } });
+    ScrollTrigger.create({ trigger: bc, start: 'top 50%', end: 'bottom 50%', toggleClass: { targets: '[data-indice-fixo]', className: 'sobre-claro' } });
+  });
 
   // Fundo muda de cor de seção em seção
   document.querySelectorAll<HTMLElement>('[data-cor]').forEach(s => ScrollTrigger.create({
@@ -71,6 +97,8 @@ export function iniciarMovimento(): () => void {
     // O logo vem em direção à câmera, o vídeo dos atletas se afasta, o ciclismo surge de dentro e a frase chega.
     // Com 'reduzir movimento' a mesma sequência acontece só com troca de opacidade, sem zoom.
     const vAtletas = document.querySelector<Video>('[data-video-abertura="atletas"]'), vCiclismo = document.querySelector<Video>('[data-video-abertura="ciclismo"]');
+    if (vAtletas) registrarAbertura(vAtletas);
+    if (vCiclismo) registrarAbertura(vCiclismo);
     let naAbertura = true;
     const videosAbertura = (p: number) => {
       if (vAtletas) { vAtletas._visivel = naAbertura && p < .55; tocar(vAtletas); }
@@ -108,22 +136,51 @@ export function iniciarMovimento(): () => void {
 
     if (!move) return; // com 'reduzir movimento' os cartões e imagens já ficam no lugar
 
+    // Modalidades e Dúvidas: uma entrada por bloco (.sobe). Sem once: o data-viu impede que repita.
+    gsap.set('.sobe:not([data-viu])', { autoAlpha: 0, y: 14 });
+    ScrollTrigger.batch('.sobe', { start: 'top 90%', onEnter: lote => {
+      const novos = (lote as HTMLElement[]).filter(e => !e.dataset.viu);
+      if (!novos.length) return;
+      novos.forEach(e => { e.dataset.viu = '1'; });
+      gsap.to(novos, { autoAlpha: 1, y: 0, duration: .6, stagger: .05, ease: 'expo.out', overwrite: true });
+    } });
+
     // Cartões entram em sequência
     gsap.set('[data-revela-card]', { autoAlpha: 0, y: MOV.desloca });
     ScrollTrigger.batch('[data-revela-card]', { start: 'top 92%', once: true,
       onEnter: b => { gsap.to(b, { autoAlpha: 1, y: 0, duration: MOV.grande, stagger: MOV.linha, ease: MOV.entra }); } });
 
+    // Explore: no computador os blocos abrem por recorte, em onda; no celular, só aparecem com o carrossel
+    const blocos = gsap.utils.toArray<HTMLElement>('[data-bloco]');
+    if (blocos.length) {
+      if (leve) {
+        gsap.set(blocos, { autoAlpha: 0, y: MOV.desloca });
+        ScrollTrigger.batch(blocos, { start: 'top 92%', once: true, onEnter: b => { gsap.to(b, { autoAlpha: 1, y: 0, duration: MOV.grande, stagger: MOV.linha }); } });
+      } else {
+        gsap.set(blocos, { clipPath: 'inset(100% 0% 0% 0% round 1.25rem)' });
+        gsap.set(blocos.map(b => b.querySelectorAll('h3, p')), { autoAlpha: 0, y: 12 });
+        ScrollTrigger.create({ trigger: '[data-blocos]', start: 'top 80%', once: true, onEnter: () => {
+          const tl = gsap.timeline();
+          tl.to(blocos, { clipPath: 'inset(0% 0% 0% 0% round 1.25rem)', duration: 1.1, ease: 'expo.out', stagger: .12 }, 0)
+            .to(blocos.map(b => b.querySelectorAll('h3, p')), { autoAlpha: 1, y: 0, duration: .6, stagger: .06 }, .35);
+        } });
+      }
+    }
+    // Tabela de planos: entra inteira (um bloco só, sem cascata de linhas)
+    gsap.fromTo('[data-revela-tabela]', { autoAlpha: 0, y: 24 }, { autoAlpha: 1, y: 0, duration: MOV.grande,
+      scrollTrigger: { trigger: '[data-revela-tabela]', start: 'top 85%', once: true } });
+
     // Abertura: o logo assenta e os textos sobem; ao rolar, tudo se afasta
     gsap.timeline({ defaults: { ease: MOV.entra } })
-      .from('[data-hero-logo]', { opacity: .01, scale: 1.12, duration: MOV.grande * 2 }, .1)
-      .from('[data-hero-item]', { autoAlpha: 0, y: MOV.desloca, duration: MOV.grande, stagger: MOV.linha }, .7);
+      .from('[data-hero-logo]', { opacity: .01, scale: .96, filter: 'blur(8px)', duration: 1.1, clearProps: 'filter' }, .15)
+      .from('[data-hero-item]', { autoAlpha: 0, y: 12, duration: .6, stagger: .11 }, .55);
     // No celular e tablet param aqui: ficam a abertura, os títulos e a entrada dos cartões.
     // Cortina das imagens, zoom, paralaxe e o zoom do vôlei redesenham a tela a cada movimento do dedo e pesavam na rolagem.
     if (leve) {
       gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.historia', start: 'top top', end: 'bottom bottom', scrub: .6 } })
         .from('[data-hist-texto] .rotulo', { autoAlpha: 0, duration: .2 }, .05)
         .from('[data-hist-texto] .t-linha > span', { yPercent: 110, duration: .3, stagger: .1, ease: MOV.entra }, .1)
-        .from('[data-hist-texto] .texto', { autoAlpha: 0, duration: .25 }, .4)
+        .fromTo('[data-hist-frase] .palavra', { opacity: .16 }, { opacity: 1, duration: .04, stagger: .012, ease: 'none' }, .35)
         .to({}, { duration: .2 });
       return;
     }
@@ -132,19 +189,19 @@ export function iniciarMovimento(): () => void {
       gsap.fromTo(m, { clipPath: 'inset(12% 8% 12% 8% round 1.25rem)' }, { clipPath: 'inset(0% 0% 0% 0% round 1.25rem)', ease: 'none',
         scrollTrigger: { trigger: m, start: 'top 95%', end: 'top 35%', scrub: .6 } });
       const z = m.querySelector('[data-zoom]');
-      if (z) gsap.fromTo(z, { scale: 1.3 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: m, start: 'top bottom', end: 'bottom top', scrub: true } });
+      if (z) gsap.fromTo(z, { scale: 1.1 }, { scale: 1, ease: 'none', scrollTrigger: { trigger: m, start: 'top bottom', end: 'bottom top', scrub: true } });
     });
 
     // Paralaxe na faixa "Baixe agora"
-    gsap.fromTo('[data-paralaxe]', { yPercent: -6, scale: 1.2 }, { yPercent: 6, scale: 1.2, ease: 'none',
+    gsap.fromTo('[data-paralaxe]', { yPercent: -3, scale: 1.08 }, { yPercent: 3, scale: 1.08, ease: 'none',
       scrollTrigger: { trigger: '.faixa', start: 'top bottom', end: 'bottom top', scrub: true } });
 
     // História presa na tela: a imagem se aproxima e o texto sobe linha por linha
     const th = gsap.timeline({ defaults: { ease: 'none' }, scrollTrigger: { trigger: '.historia', start: 'top top', end: 'bottom bottom', scrub: .6 } });
-    th.fromTo('[data-hist-img]', { scale: 1.35 }, { scale: 1, duration: 1 }, 0)
+    th.fromTo('[data-hist-img]', { scale: 1.12 }, { scale: 1, duration: 1 }, 0)
       .from('[data-hist-texto] .rotulo', { autoAlpha: 0, y: MOV.desloca, duration: .2, ease: MOV.entra }, .05)
       .from('[data-hist-texto] .t-linha > span', { yPercent: 110, duration: .3, stagger: .1, ease: MOV.entra }, .1)
-      .from('[data-hist-texto] .texto', { autoAlpha: 0, y: MOV.desloca, duration: .25, ease: MOV.entra }, .4)
+      .fromTo('[data-hist-frase] .palavra', { opacity: .16 }, { opacity: 1, duration: .04, stagger: .012, ease: 'none' }, .35)
       .to({}, { duration: .2 });
   });
 
@@ -170,8 +227,10 @@ export function iniciarMovimento(): () => void {
     ScrollTrigger.addEventListener('refreshInit', limpar);
     ScrollTrigger.addEventListener('refresh', redesenhar);
 
+    // Direção "Placar": a troca em profundidade é um momento só (abertura → vídeos). Repetida em toda seção, ela virava ruído;
+    // nas outras emendas o corte é de cor e composição, com rolagem normal.
     cenas.forEach((cC, i) => {
-      if (i === 0) return;
+      if (i !== 1) return;
       const cA = cenas[i - 1], eC = entra(cC), sA = sai(cA);
       // pausa curta antes da troca quando a seção que sai não teve rolagem própria (cabe numa tela só)
       const pausa = (cA.offsetHeight - innerHeight) < innerHeight * .4 ? .28 : .06, resto = 1 - pausa;
